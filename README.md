@@ -386,8 +386,6 @@ For help regarding the use of LittleChef, or to share any ideas or suggestions y
 
 ### Reporting bugs
 
-[![Build Status](https://travis-ci.org/tobami/littlechef.png?branch=master)](https://travis-ci.org/tobami/littlechef)
-
 If you find bugs please report it on [https://github.com/tobami/littlechef/issues](https://github.com/tobami/littlechef/issues)
 
 Happy cooking!
