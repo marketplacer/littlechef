@@ -131,7 +131,7 @@ def _synchronize_node(configfile, node):
     print(msg)
     # First upload node.json
     remote_file = '/etc/chef/node.json'
-    put(configfile, remote_file, use_sudo=True, mode=400)
+    put(configfile, remote_file, use_sudo=True, mode=0o400)
     with hide('stdout'):
         sudo('chown root:$(id -g -n root) {0}'.format(remote_file))
     # Remove local temporary node file
