@@ -15,8 +15,7 @@ import os
 import json
 
 from fabric.api import env
-from mock import patch
-from nose.tools import raises
+from unittest.mock import patch
 
 import sys
 env_path = "/".join(os.path.dirname(os.path.abspath(__file__)).split('/')[:-1])
@@ -39,14 +38,14 @@ class TestSolo(BaseTest):
                 mock_sudo.failed = True
                 self.assertRaises(SystemExit, solo.configure)
 
-    @raises(SystemExit)
     @patch('littlechef.solo.exists')
     def test_configure_bad_credentials(self, mock_exists):
-        """Should return True when node has been synced"""
+        """Should abort when the login fails"""
         mock_exists.side_effect = EOFError(
             '/usr/lib64/python2.6/getpass.py:83: GetPassWarning: '
             'Can not control echo on the terminal.')
-        solo.configure()
+        with self.assertRaises(SystemExit):
+            solo.configure()
 
 
 class TestLib(BaseTest):
@@ -204,9 +203,12 @@ class TestLib(BaseTest):
         plugin = lib.import_plugin("dummy")
         expected = "Dummy LittleChef plugin"
         self.assertEqual(plugin.__doc__, expected)
+        # Registered, so dataclasses and pickle can find its classes
+        self.assertIs(sys.modules["p_dummy"], plugin)
 
-        # Should fail to import a bad plugin module
+        # Should fail to import a bad plugin module, and not leave it behind
         self.assertRaises(SystemExit, lib.import_plugin, "bad")
+        self.assertNotIn("p_bad", sys.modules)
 
     def test_get_plugins(self):
         """Should get a list of available plugins"""
@@ -238,10 +240,10 @@ class TestLib(BaseTest):
         }
         self.assertEqual(lib.get_environment('_default'), expected)
 
-    @raises(exceptions.FileNotFoundError)
     def test_get_nonexisting_environment(self):
         """Should raise FileNotFoundError when environment does not exist"""
-        lib.get_environment('not-exists')
+        with self.assertRaises(exceptions.FileNotFoundError):
+            lib.get_environment('not-exists')
 
 
 class TestChef(BaseTest):
@@ -331,10 +333,10 @@ class TestChef(BaseTest):
             data = json.loads(f.read())
         self.assertTrue('id' in data and data['id'] == 'testnode2')
         self.assertTrue('recipes' in data)
-        self.assertEqual(data['recipes'], [u'subversion', u'man'])
+        self.assertEqual(data['recipes'], ['man', 'subversion'])
         self.assertTrue('recipes' in data)
-        self.assertEqual(data['role'], [u'all_you_can_eat'])
-        self.assertEqual(data['roles'], [u'base', u'all_you_can_eat'])
+        self.assertEqual(data['role'], ['all_you_can_eat'])
+        self.assertEqual(data['roles'], ['all_you_can_eat', 'base'])
 
     def test_build_node_data_bag_nonalphanumeric(self):
         """Should create a node data bag when node name contains invalid chars
@@ -366,7 +368,6 @@ class TestChef(BaseTest):
         testnode3_path = os.path.join(
             'data_bags', 'node', 'testnode3_mydomain_com.json')
         with open(testnode3_path, 'r') as f:
-            print testnode3_path
             data = json.loads(f.read())
         self.assertTrue(
             'fqdn' in data and data['fqdn'] == 'testnode3.mydomain.com')

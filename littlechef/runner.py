@@ -13,7 +13,7 @@
 #limitations under the License.
 #
 """LittleChef: Configuration Management using Chef Solo"""
-import ConfigParser
+import configparser
 import os
 import sys
 import json
@@ -57,8 +57,8 @@ def new_kitchen():
             readme_path = os.path.join(d, 'README')
             if not os.path.exists(readme_path):
                 with open(readme_path, "w") as readme:
-                    print >> readme, content
-            print "{0}/ directory created...".format(d)
+                    print(content, file=readme)
+            print("{0}/ directory created...".format(d))
 
     content = "# The /nodes directory contains your nodes as JSON files "
     content += "representing a node.\n"
@@ -78,15 +78,15 @@ def new_kitchen():
     # Add skeleton config file
     if not os.path.exists(littlechef.CONFIGFILE):
         with open(littlechef.CONFIGFILE, 'w') as configfh:
-            print >> configfh, "[userinfo]"
-            print >> configfh, "user = "
-            print >> configfh, "password = "
-            print >> configfh, "keypair-file = "
-            print >> configfh, "ssh-config = "
-            print >> configfh, "encrypted_data_bag_secret = "
-            print >> configfh, "[kitchen]"
-            print >> configfh, "node_work_path = /tmp/chef-solo/"
-            print "{0} file created...".format(littlechef.CONFIGFILE)
+            print("[userinfo]", file=configfh)
+            print("user = ", file=configfh)
+            print("password = ", file=configfh)
+            print("keypair-file = ", file=configfh)
+            print("ssh-config = ", file=configfh)
+            print("encrypted_data_bag_secret = ", file=configfh)
+            print("[kitchen]", file=configfh)
+            print("node_work_path = /tmp/chef-solo/", file=configfh)
+            print("{0} file created...".format(littlechef.CONFIGFILE))
 
 
 def nodes_with_role(rolename):
@@ -172,7 +172,7 @@ def _node_runner():
     _configure_fabric_for_platform(node.get("platform"))
 
     if __testing__:
-        print "TEST: would now configure {0}".format(env.host_string)
+        print("TEST: would now configure {0}".format(env.host_string))
     else:
         lib.print_header("Configuring {0}".format(env.host_string))
         if env.autodeploy_chef and not chef.chef_test():
@@ -374,17 +374,35 @@ def _check_appliances():
     return (not bool(missing)), missing
 
 
+class _Py2InlineComments(configparser.BasicInterpolation):
+    """Strips ';' inline comments the way Python 2's SafeConfigParser did:
+    only the first ';' on an option's first line counts, and only when
+    whitespace comes before it inside the value. Python 3's
+    inline_comment_prefixes would also strip a value that starts with ';',
+    such as 'password = ;secret', and any later ' ;'."""
+
+    def before_read(self, parser, section, option, value):
+        first, newline, rest = value.partition('\n')
+        pos = first.find(';')
+        if pos > 0 and first[pos - 1].isspace():
+            first = first[:pos].rstrip()
+        return first + newline + rest
+
+
 def _readconfig():
     """Configures environment variables"""
-    config = ConfigParser.SafeConfigParser()
+    # strict=False and the inline comment handling match Python 2's
+    # SafeConfigParser, so existing littlechef.cfg files parse the same way
+    config = configparser.ConfigParser(strict=False,
+                                       interpolation=_Py2InlineComments())
     try:
         found = config.read(littlechef.CONFIGFILE)
-    except ConfigParser.ParsingError as e:
+    except configparser.ParsingError as e:
         abort(str(e))
     if not len(found):
         try:
             found = config.read(['config.cfg', 'auth.cfg'])
-        except ConfigParser.ParsingError as e:
+        except configparser.ParsingError as e:
             abort(str(e))
         if len(found):
             print('\nDeprecationWarning: deprecated config file name \'{0}\'.'
@@ -405,11 +423,11 @@ def _readconfig():
     # and/or a user, (password/keyfile) pair
     try:
         env.ssh_config_path = config.get('userinfo', 'ssh-config')
-    except ConfigParser.NoSectionError:
+    except configparser.NoSectionError:
         abort('You need to define a "userinfo" section'
               ' in the config file. Refer to the README for help '
               '(http://github.com/tobami/littlechef)')
-    except ConfigParser.NoOptionError:
+    except configparser.NoOptionError:
         env.ssh_config_path = None
 
     if env.ssh_config_path:
@@ -430,30 +448,30 @@ def _readconfig():
     # check for a gateway
     try:
         env.gateway = config.get('connection', 'gateway')
-    except (ConfigParser.NoOptionError, ConfigParser.NoSectionError):
+    except (configparser.NoOptionError, configparser.NoSectionError):
         env.gateway = None
 
     # check for http_proxy which will be put into solo.rb
     try:
         env.http_proxy = config.get('connection', 'http_proxy')
-    except (ConfigParser.NoOptionError, ConfigParser.NoSectionError):
+    except (configparser.NoOptionError, configparser.NoSectionError):
         env.http_proxy = None
 
     try:
         env.https_proxy = config.get('connection', 'https_proxy')
-    except (ConfigParser.NoOptionError, ConfigParser.NoSectionError):
+    except (configparser.NoOptionError, configparser.NoSectionError):
         env.https_proxy = None
 
     try:
         env.remove_data_bags = config.get('userinfo', 'remove_data_bags')
-    except ConfigParser.NoOptionError:
+    except configparser.NoOptionError:
         env.remove_data_bags = False
         
     # Check for an encrypted_data_bag_secret file and set the env option
     try:
         env.encrypted_data_bag_secret = config.get('userinfo',
                                                    'encrypted_data_bag_secret')
-    except ConfigParser.NoOptionError:
+    except configparser.NoOptionError:
         env.encrypted_data_bag_secret = None
 
     if env.encrypted_data_bag_secret:
@@ -467,14 +485,14 @@ def _readconfig():
 
     try:
         sudo_prefix = config.get('ssh', 'sudo_prefix', raw=True)
-    except (ConfigParser.NoOptionError, ConfigParser.NoSectionError):
+    except (configparser.NoOptionError, configparser.NoSectionError):
         pass
     else:
         env.sudo_prefix = sudo_prefix
 
     try:
         env.user = config.get('userinfo', 'user')
-    except ConfigParser.NoOptionError:
+    except configparser.NoOptionError:
         if not env.ssh_config_path:
             msg = 'You need to define a user in the "userinfo" section'
             msg += ' of {0}. Refer to the README for help'
@@ -486,13 +504,13 @@ def _readconfig():
 
     try:
         env.password = config.get('userinfo', 'password') or None
-    except ConfigParser.NoOptionError:
+    except configparser.NoOptionError:
         pass
 
     try:
         # If keypair-file is empty, assign None or fabric will try to read key
         env.key_filename = config.get('userinfo', 'keypair-file') or None
-    except ConfigParser.NoOptionError:
+    except configparser.NoOptionError:
         pass
 
     if (user_specified and not env.password and not env.key_filename
@@ -504,7 +522,7 @@ def _readconfig():
     try:
         env.node_work_path = os.path.expanduser(config.get('kitchen',
                                                 'node_work_path'))
-    except (ConfigParser.NoSectionError, ConfigParser.NoOptionError):
+    except (configparser.NoSectionError, configparser.NoOptionError):
         env.node_work_path = littlechef.node_work_path
     else:
         if not env.node_work_path:
@@ -513,18 +531,18 @@ def _readconfig():
     # Follow symlinks
     try:
         env.follow_symlinks = config.getboolean('kitchen', 'follow_symlinks')
-    except (ConfigParser.NoSectionError, ConfigParser.NoOptionError):
+    except (configparser.NoSectionError, configparser.NoOptionError):
         env.follow_symlinks = False
 
     try:
         env.berksfile = config.get('kitchen', 'berksfile')
-    except (ConfigParser.NoSectionError, ConfigParser.NoOptionError) as e:
+    except (configparser.NoSectionError, configparser.NoOptionError) as e:
         env.berksfile = None
     else:
         try:
             env.berksfile_cookbooks_directory = config.get('kitchen', 'berksfile_cookbooks_directory')
             littlechef.cookbook_paths.append(env.berksfile_cookbooks_directory)
-        except (ConfigParser.NoSectionError, ConfigParser.NoOptionError) as e:
+        except (configparser.NoSectionError, configparser.NoOptionError) as e:
             if env.berksfile:
                 env.berksfile_cookbooks_directory = tempfile.mkdtemp('littlechef-berks')
                 littlechef.cookbook_paths.append(env.berksfile_cookbooks_directory)
@@ -536,19 +554,19 @@ def _readconfig():
     try:
         env.sync_packages_dest_dir = config.get('sync-packages',
                                                 'dest-dir')
-    except (ConfigParser.NoOptionError, ConfigParser.NoSectionError):
+    except (configparser.NoOptionError, configparser.NoSectionError):
         env.sync_packages_dest_dir = None
 
     # Local Directory
     try:
         env.sync_packages_local_dir = config.get('sync-packages',
                                                  'local-dir')
-    except (ConfigParser.NoOptionError, ConfigParser.NoSectionError):
+    except (configparser.NoOptionError, configparser.NoSectionError):
         env.sync_packages_local_dir = None
 
     try:
         env.autodeploy_chef = config.get('userinfo', 'autodeploy_chef') or None
-    except ConfigParser.NoOptionError:
+    except configparser.NoOptionError:
         env.autodeploy_chef = None
 
 # Only read config if fix is being used and we are not creating a new kitchen

@@ -44,7 +44,7 @@ def save_config(node, force=False):
     files_to_create = [tmp_filename]
     if not os.path.exists(filepath) or force:
         # Only save to nodes/ if there is not already a file
-        print "Saving node configuration to {0}...".format(filepath)
+        print("Saving node configuration to {0}...".format(filepath))
         files_to_create.append(filepath)
     for node_file in files_to_create:
         with open(node_file, 'w') as f:
@@ -147,7 +147,7 @@ def _synchronize_node(configfile, node):
         put(env.encrypted_data_bag_secret,
             "/etc/chef/encrypted_data_bag_secret",
             use_sudo=True,
-            mode=0600)
+            mode=0o600)
         sudo('chown root:$(id -g -n root) /etc/chef/encrypted_data_bag_secret')
 
     paths_to_sync = ['./data_bags', './roles', './environments']
@@ -158,7 +158,7 @@ def _synchronize_node(configfile, node):
     if env.berksfile:
         paths_to_sync.append(env.berksfile_cookbooks_directory)
 
-    if env.loglevel is "debug":
+    if env.loglevel == "debug":
         extra_opts = ""
 
     rsync_project(
@@ -172,8 +172,8 @@ def _synchronize_node(configfile, node):
 
     if env.sync_packages_dest_dir and env.sync_packages_local_dir:
         print("Uploading packages from {0} to remote server {2} directory "
-              "{1}").format(env.sync_packages_local_dir,
-                            env.sync_packages_dest_dir, env.host_string)
+              "{1}".format(env.sync_packages_local_dir,
+                           env.sync_packages_dest_dir, env.host_string))
         try:
             rsync_project(
               env.sync_packages_dest_dir,
@@ -333,14 +333,14 @@ def build_node_data_bag():
         node['roles'] = node['role'][:]
         for role in node['role']:
             node['roles'].extend(lib.get_roles_in_role(role))
-        node['roles'] = list(set(node['roles']))
+        node['roles'] = list(dict.fromkeys(node['roles']))
 
         # Build extended recipe list
         node['recipes'] = lib.get_recipes_in_node(node)
         # Add recipes found inside each roles in the extended role list
         for role in node['roles']:
             node['recipes'].extend(lib.get_recipes_in_role(role))
-        node['recipes'] = list(set(node['recipes']))
+        node['recipes'] = list(dict.fromkeys(node['recipes']))
 
         # Add node attributes
         _add_merged_attributes(node, all_recipes, all_roles)
@@ -382,10 +382,11 @@ def ensure_berksfile_cookbooks_are_installed():
 
         p = subprocess.Popen(['berks', 'vendor', env.berksfile_cookbooks_directory],
                              stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE)
+                             stderr=subprocess.PIPE,
+                             text=True)
         stdout, stderr = p.communicate()
         if env.verbose or p.returncode:
-            print stdout, stderr
+            print(stdout, stderr)
 
 
 def _remove_remote_node_data_bag():
@@ -401,7 +402,7 @@ def _remove_remote_data_bags():
         sudo("rm -rf {0}".format(data_bags_path))
 
 def _node_cleanup():
-    if env.loglevel is not "debug":
+    if env.loglevel != "debug":
         with hide('running', 'stdout'):
             _remove_remote_node_data_bag()
             if env.remove_data_bags:

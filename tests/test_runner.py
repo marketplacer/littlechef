@@ -1,7 +1,5 @@
-from ConfigParser import SafeConfigParser
-
-from mock import patch
-from nose.tools import raises
+from configparser import ConfigParser
+from unittest.mock import patch
 
 from littlechef import runner
 from test_base import BaseTest
@@ -25,9 +23,22 @@ class TestConfig(BaseTest):
 
     def test_not_a_kitchen(self):
         """Should abort when no config file found"""
-        with patch.object(SafeConfigParser, 'read') as mock_method:
+        with patch.object(ConfigParser, 'read') as mock_method:
             mock_method.return_value = []
             self.assertRaises(SystemExit, runner._readconfig)
+
+    def test_inline_comments_like_python2(self):
+        """Should strip ' ;' comments but keep a value that starts with ';'"""
+        config = ConfigParser(interpolation=runner._Py2InlineComments())
+        config.read_string("[userinfo]\n"
+                           "password = ;secret\n"
+                           "user = bob ; a comment\n"
+                           "glued = a;b ;c\n"
+                           "lines = one ;c\n  two ;d\n")
+        self.assertEqual(config.get('userinfo', 'password'), ';secret')
+        self.assertEqual(config.get('userinfo', 'user'), 'bob')
+        self.assertEqual(config.get('userinfo', 'glued'), 'a;b ;c')
+        self.assertEqual(config.get('userinfo', 'lines'), 'one\ntwo ;d')
 
 
 class TestNode(BaseTest):
@@ -69,12 +80,12 @@ class TestNodesWithRole(BaseTest):
         runner.nodes_with_role('base')
         self.assertEqual(runner.env.hosts, ['testnode2'])
 
-    @raises(SystemExit)
     def test_nodes_with_role_in_env_not_found(self):
         """Should abort when no nodes with given role found in the environment
         """
         runner.env.chef_environment = "production"
-        runner.nodes_with_role('base')
+        with self.assertRaises(SystemExit):
+            runner.nodes_with_role('base')
 
 
 class TestNodesWithRecipe(BaseTest):
@@ -91,12 +102,12 @@ class TestNodesWithRecipe(BaseTest):
         runner.nodes_with_recipe('man')
         self.assertEqual(runner.env.hosts, ['testnode2'])
 
-    @raises(SystemExit)
     def test_nodes_with_role_in_env_not_found(self):
         """Should abort when no nodes with given recipe found in the environment
         """
         runner.env.chef_environment = "_default"
-        runner.nodes_with_recipe('man')
+        with self.assertRaises(SystemExit):
+            runner.nodes_with_recipe('man')
 
 
 class TestNodesWithTag(BaseTest):
@@ -113,9 +124,9 @@ class TestNodesWithTag(BaseTest):
         runner.nodes_with_tag('dummy')
         self.assertEqual(runner.env.hosts, ['testnode4'])
 
-    @raises(SystemExit)
     def test_nodes_with_tag_in_env_not_found(self):
         """Should abort when no nodes with given tag found in the environment
         """
         runner.env.chef_environment = "production"
-        runner.nodes_with_role('top')
+        with self.assertRaises(SystemExit):
+            runner.nodes_with_role('top')

@@ -2,6 +2,19 @@
 LittleChef Changelog
 ====================
 
+Unreleased
+----------------------------------------
+* Ported to Python 3 (3.10+). Python 2 is no longer supported
+* Fabric 1.x replaced by fab-classic, its maintained fork
+* Node data bag `roles` and `recipes` lists keep the order they're first seen
+  in: direct run-list entries, then the roles and recipes nested inside them.
+  Python 3 randomises set order per run, which would have changed which
+  role's attributes won the merge from one run to the next. The order isn't
+  the same as Python 2's, so which role wins in the node data bag can differ
+  from before. chef-solo's own attribute merge isn't affected
+* Tests run on unittest/pytest instead of nose, and CI moved to GitHub Actions
+
+
 Version 1.8.0 March 30, 2015
 ----------------------------------------
 New features:

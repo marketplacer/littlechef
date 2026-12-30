@@ -18,10 +18,8 @@ littlechef_top = normpath(join(test_path, '..'))
 
 if platform.system() == 'Windows':
     fix = join(littlechef_top, 'fix.cmd')
-    WIN32 = True
 else:
     fix = join(littlechef_top, 'fix')
-    WIN32 = False
 
 
 class BaseTest(unittest.TestCase):
@@ -35,14 +33,10 @@ class BaseTest(unittest.TestCase):
 
     def execute(self, call):
         """Executes a command and returns stdout and stderr"""
-        if WIN32:
-            proc = subprocess.Popen(call,
-                                    stdout=subprocess.PIPE,
-                                    stderr=subprocess.PIPE)
-        else:
-            proc = subprocess.Popen(call,
-                                    stdout=subprocess.PIPE,
-                                    stderr=subprocess.PIPE)
+        proc = subprocess.Popen(call,
+                                stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE,
+                                text=True)
         return proc.communicate()
 
 
@@ -60,36 +54,36 @@ class TestConfig(BaseTest):
         self.assertTrue("Fatal error" in error, resp)
         self.assertTrue(
             'No {0} file found'.format(littlechef.CONFIGFILE) in error, error)
-        self.assertEquals(resp, "", resp)
+        self.assertEqual(resp, "", resp)
 
     def test_version(self):
         """Should output the correct Little Chef version"""
         resp, error = self.execute([fix, '-v'])
-        self.assertEquals(resp, "",
-                          "Response should be empty, version should be in stderr")
+        # argparse prints the version to stdout on Python 3
+        self.assertEqual(error, "", error)
         self.assertTrue(
-            'LittleChef {0}'.format(littlechef.__version__) in error)
+            'LittleChef {0}'.format(littlechef.__version__) in resp, resp)
 
     def test_list_commands(self):
         """Should output a list of available commands"""
         resp, error = self.execute([fix, '-l'])
-        self.assertEquals(error, "")
+        self.assertEqual(error, "")
         expected = "Starts a Chef Solo configuration run"
         self.assertTrue(expected in resp)
         commands = resp.split('\nAvailable commands:\n')[-1]
-        commands = filter(None, commands.split('\n'))
-        self.assertEquals(len(commands), 21)
+        commands = [c for c in commands.split('\n') if c]
+        self.assertEqual(len(commands), 21)
 
     def test_verbose(self):
         """Should turn on verbose output"""
         resp, error = self.execute([fix, '--verbose', 'list_nodes'])
-        self.assertEquals(error, "", error)
+        self.assertEqual(error, "", error)
         self.assertTrue('Verbose output on' in resp, resp)
 
     def test_debug(self):
         """Should turn on debug loglevel"""
         resp, error = self.execute([fix, '--debug', 'list_nodes'])
-        self.assertEquals(error, "", error)
+        self.assertEqual(error, "", error)
         self.assertTrue('Debug level on' in resp, resp)
 
 
@@ -97,23 +91,23 @@ class TestEnvironment(BaseTest):
     def test_no_valid_value(self):
         """Should error out when the env value is empty or is a fabric task"""
         resp, error = self.execute([fix, 'list_nodes', '--env'])
-        self.assertEquals(resp, "")
+        self.assertEqual(resp, "")
         self.assertTrue(
             "error: argument -e/--env: expected one argument" in error, error)
 
         resp, error = self.execute([fix, '--env', 'list_nodes'])
-        self.assertEquals(resp, "")
+        self.assertEqual(resp, "")
         self.assertTrue("error: No value given for --env" in error, error)
 
         cmd = [fix, '--env', 'nodes_with_role:base', 'role:base']
         resp, error = self.execute(cmd)
-        self.assertEquals(resp, "")
+        self.assertEqual(resp, "")
         self.assertTrue("error: No value given for --env" in error, error)
 
     def test_valid_environment(self):
         """Should set the chef_environment value when one is given"""
         resp, error = self.execute([fix, 'list_nodes', '--env', 'staging'])
-        self.assertEquals(error, "", error)
+        self.assertEqual(error, "", error)
         self.assertTrue("Environment: staging" in resp, resp)
 
 
@@ -131,8 +125,9 @@ class TestRunner(BaseTest):
 
         resp, error = self.execute([fix, 'node:testnode1', 'plugin:bad'])
         expected = "Found plugin 'bad', but it seems to have a syntax error:"
-        expected += " invalid syntax (bad.py, line 6)"
         self.assertTrue(expected in error, resp + error)
+        # Python 3.10+ words the message differently, so only check where
+        self.assertTrue("(bad.py, line 6)" in error, resp + error)
 
         resp, error = self.execute([fix, 'node:testnode1', 'plugin:dummy'])
         expected = "Executing plugin '{0}' on {1}".format("dummy", "testnode1")
@@ -150,7 +145,7 @@ class TestCookbooks(BaseTest):
     def test_list_recipes(self):
         """Should list available recipes"""
         resp, error = self.execute([fix, 'list_recipes'])
-        self.assertEquals(error, "")
+        self.assertEqual(error, "")
         self.assertTrue('subversion::client' in resp)
         self.assertTrue('subversion::server' in resp)
 
@@ -258,9 +253,9 @@ class TestNewKitchen(BaseTest):
         self.execute([fix, 'new_kitchen'])
 
         with open(littlechef.CONFIGFILE, "w") as configfh:
-            print >> configfh, "[userinfo]"
-            print >> configfh, "user = testuser"
-            print >> configfh, "password = testpassword"
+            print("[userinfo]", file=configfh)
+            print("user = testuser", file=configfh)
+            print("password = testpassword", file=configfh)
 
         resp, error = self.execute([fix, 'list_nodes'])
         self.assertFalse(error)

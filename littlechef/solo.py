@@ -14,6 +14,7 @@
 #
 """Chef Solo deployment"""
 import os
+import urllib.request
 
 from fabric.api import *
 from fabric.contrib.files import exists, upload_template
@@ -30,8 +31,11 @@ def install(version):
     """Install Chef using the omnibus installer"""
     url = "https://www.chef.io/chef/install.sh"
     with hide('stdout', 'running'):
-        local("""python -c "import urllib; print urllib.urlopen('{0}').read()"'
-              ' > /tmp/install.sh""".format(url))
+        try:
+            urllib.request.urlretrieve(url, '/tmp/install.sh')
+        except OSError as e:  # URLError is an OSError too
+            abort("Could not download the Chef installer from {0}: {1}".format(
+                url, e))
         put('/tmp/install.sh', '/tmp/install.sh')
         print("Downloading and installing Chef {0}...".format(version))
         with hide('stdout'):
@@ -89,7 +93,7 @@ def configure(current_node=None):
         try:
             upload_template('solo.rb.j2', '/etc/chef/solo.rb',
                             context=data, use_sudo=True, backup=False,
-                            template_dir=BASEDIR, use_jinja=True, mode=0400)
+                            template_dir=BASEDIR, use_jinja=True, mode=0o400)
         except SystemExit:
             error = ("Failed to upload '/etc/chef/solo.rb'\nThis "
                      "can happen when the deployment user does not have a "

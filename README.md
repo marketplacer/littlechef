@@ -100,16 +100,16 @@ Tested on all major operating systems:
 
 ### Requirements
 
-* Python 2.6+
-* Fabric 1.5+
+* Python 3.10+
+* [fab-classic][] 1.21+ (a maintained fork of Fabric 1.x; it installs as `fabric`)
 
 The best way to install LittleChef is using pip. Required packages are installed by typing:
 
-    $ sudo apt-get install python-pip python-dev
+    $ sudo apt-get install python3-pip python3-dev
 
 for Debian and Ubuntu, or
 
-    $ yum install python-pip python-devel
+    $ yum install python3-pip python3-devel
 
 for RHEL and CentOS.
 
@@ -409,3 +409,4 @@ Happy cooking!
   [Automated Deployments with LittleChef]: http://sysadvent.blogspot.com/2010/12/day-9-automated-deployments-with.html
   [discussion group]: http://groups.google.com/group/littlechef
   [https://github.com/tobami/littlechef/issues]: https://github.com/tobami/littlechef/issues
+  [fab-classic]: https://github.com/ploxiln/fab-classic

@@ -14,9 +14,10 @@
 #
 """Library for parsing and printing role, cookbook and node information"""
 import os
+import sys
 import json
 import subprocess
-import imp
+import importlib.util
 
 from fabric.api import env
 from fabric.contrib.console import confirm
@@ -104,7 +105,7 @@ def get_node(name, merged=False):
                 msg += ' "{0}":\n                {1}'.format(node_path, str(e))
                 abort(msg)
     else:
-        print "Creating new node file '{0}.json'".format(name)
+        print("Creating new node file '{0}.json'".format(name))
         node = {'run_list': []}
     # Add node name so that we can tell to which node it is
     node['name'] = name
@@ -204,16 +205,16 @@ def print_node(node, detailed=False):
     # Recipes
     if detailed:
         for recipe in get_recipes_in_node(node):
-            print "  Recipe:", recipe
-            print "    attributes: {0}".format(node.get(recipe, ""))
+            print("  Recipe:", recipe)
+            print("    attributes: {0}".format(node.get(recipe, "")))
     else:
         print('  Recipes: {0}'.format(", ".join(get_recipes_in_node(node))))
     # Node attributes
-    print "  Node attributes:"
-    for attribute in node.keys():
+    print("  Node attributes:")
+    for attribute in node:
         if attribute == "run_list" or attribute == "name":
             continue
-        print "    {0}: {1}".format(attribute, node[attribute])
+        print("    {0}: {1}".format(attribute, node[attribute]))
 
 
 def print_nodes(nodes, detailed=False):
@@ -242,7 +243,8 @@ def _generate_metadata(path, cookbook_path, name):
         try:
             proc = subprocess.Popen(
                 ['knife', 'cookbook', 'metadata', '-o', cookbook_path, name],
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True)
             resp, error = proc.communicate()
             if ('ERROR:' in resp or 'FATAL:' in resp
                     or 'Generating metadata for' not in resp):
@@ -256,9 +258,9 @@ def _generate_metadata(path, cookbook_path, name):
                 error_msg += "while executing knife to generate "
                 error_msg += "metadata.json for {0}".format(path)
                 print(error_msg)
-                print resp
+                print(resp)
             if env.loglevel == 'debug':
-                print "\n".join(resp.split("\n")[:2])
+                print("\n".join(resp.split("\n")[:2]))
         except OSError:
             knife_installed = False
             error_msg += "If you locally install Chef's knife tool, LittleChef"
@@ -302,7 +304,7 @@ def get_recipes_in_cookbook(name):
                 recipe_defaults = {
                     'description': '',
                     'version': cookbook.get('version'),
-                    'dependencies': cookbook.get('dependencies', {}).keys(),
+                    'dependencies': list(cookbook.get('dependencies', {})),
                     'attributes': cookbook.get('attributes', {})
                 }
                 for recipe in cookbook.get('recipes', []):
@@ -345,7 +347,7 @@ def get_recipes_in_cookbook(name):
             name=name,
             description='This cookbook has no default recipe'
         )
-    return recipes.values()
+    return list(recipes.values())
 
 
 def get_recipes_in_role(rolename):
@@ -379,10 +381,10 @@ def get_recipes():
 def print_recipe(recipe):
     """Pretty prints the given recipe"""
     print(colors.yellow("\n{0}".format(recipe['name'])))
-    print "  description:  {0}".format(recipe['description'])
-    print "  version:      {0}".format(recipe['version'])
-    print "  dependencies: {0}".format(", ".join(recipe['dependencies']))
-    print "  attributes:   {0}".format(", ".join(recipe['attributes']))
+    print("  description:  {0}".format(recipe['description']))
+    print("  version:      {0}".format(recipe['version']))
+    print("  dependencies: {0}".format(", ".join(recipe['dependencies'])))
+    print("  attributes:   {0}".format(", ".join(recipe['attributes'])))
 
 
 def get_roles_in_role(rolename):
@@ -407,7 +409,7 @@ def get_roles_in_node(node, recursive=False, depth=0):
                     roles.extend(get_roles_in_node(_get_role(role),
                                                    recursive=True,
                                                    depth=depth + 1))
-    return list(set(roles))
+    return list(dict.fromkeys(roles))
 
 
 def _get_role(rolename):
@@ -482,20 +484,23 @@ def get_plugins():
 def import_plugin(name):
     """Imports plugin python module"""
     path = os.path.join("plugins", name + ".py")
-    try:
-        with open(path, 'rb') as f:
-            try:
-                plugin = imp.load_module(
-                    "p_" + name, f, name + '.py',
-                    ('.py', 'rb', imp.PY_SOURCE)
-                )
-            except SyntaxError as e:
-                error = "Found plugin '{0}', but it seems".format(name)
-                error += " to have a syntax error: {0}".format(str(e))
-                abort(error)
-    except IOError:
+    if not os.path.isfile(path):
         abort("Sorry, could not find '{0}.py' in the plugin directory".format(
               name))
+    spec = importlib.util.spec_from_file_location("p_" + name, path)
+    plugin = importlib.util.module_from_spec(spec)
+    # Register it like imp.load_module did: dataclasses and pickle look a
+    # class's module up in sys.modules
+    sys.modules[spec.name] = plugin
+    try:
+        spec.loader.exec_module(plugin)
+    except BaseException as e:
+        del sys.modules[spec.name]
+        if not isinstance(e, SyntaxError):
+            raise
+        error = "Found plugin '{0}', but it seems".format(name)
+        error += " to have a syntax error: {0}".format(str(e))
+        abort(error)
     return plugin
 
 

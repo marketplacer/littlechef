@@ -1,8 +1,5 @@
 """LittleChef's setup.py"""
-try:
-    from setuptools import setup
-except ImportError:
-    from distutils.core import setup
+from setuptools import setup
 import platform
 
 
@@ -19,17 +16,16 @@ setup(
     url="http://github.com/tobami/littlechef",
     download_url="http://github.com/tobami/littlechef/tags",
     keywords=["chef", "devops", "operations", "sysadmin"],
-    install_requires=['fabric~=1.14.0', 'argparse', 'jinja2>=2.7.3'],
+    python_requires='>=3.10',
+    install_requires=['fab-classic>=1.21', 'jinja2>=2.7.3'],
     packages=['littlechef'],
     package_data={
         'littlechef': ['solo.rb.j2', 'environment.rb']
         # NOTE: Chef 10 only (environment.rb)
     },
     scripts=['fix'],
-    tests_require=['nose>=1.0'],
-    test_suite='nose.collector',
     classifiers=[
-        "Programming Language :: Python",
+        "Programming Language :: Python :: 3",
         "Development Status :: 5 - Production/Stable ",
         "Environment :: Console",
         "Intended Audience :: Developers",
