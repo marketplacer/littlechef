@@ -3,4 +3,4 @@
 
 def execute():
     """Working plugin"""
-    print "Worked!"
+    print("Worked!")

@@ -1,0 +1,6 @@
+{
+    "chef_environment": "e2e",
+    "ssh_gateway": "bastion",
+    "e2e": {"message": "from the node"},
+    "run_list": ["role[e2e]"]
+}

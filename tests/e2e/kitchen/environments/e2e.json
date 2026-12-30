@@ -1,0 +1,8 @@
+{
+    "name": "e2e",
+    "description": "End-to-end test environment",
+    "json_class": "Chef::Environment",
+    "chef_type": "environment",
+    "default_attributes": {"e2e": {"env_attr": "from the environment"}},
+    "override_attributes": {}
+}

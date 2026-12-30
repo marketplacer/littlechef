@@ -20,17 +20,17 @@ def parse_ip(text):
 
 def execute(node):
     proc = subprocess.Popen(['ping', '-c', '1', node['name']],
-                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     resp, error = proc.communicate()
     if not error:
         # Split output into lines and parse the first line to get the IP
         ip = parse_ip(resp.split("\n")[0])
         if not ip:
-            print "Warning: could not get IP address from node {0}".format(
-                node['name'])
-        print "Node {0} has IP {1}".format(node['name'], ip)
+            print("Warning: could not get IP address from node {0}".format(
+                node['name']))
+        print("Node {0} has IP {1}".format(node['name'], ip))
         # Update with the ipaddress field in the corresponding node.json
         node['ipaddress'] = ip
         os.remove(chef.save_config(node, ip))
     else:
-        print "Warning: could not resolve node {0}".format(node['name'])
+        print("Warning: could not resolve node {0}".format(node['name']))

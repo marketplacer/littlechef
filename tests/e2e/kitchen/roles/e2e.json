@@ -1,0 +1,8 @@
+{
+    "name": "e2e",
+    "description": "End-to-end test role",
+    "json_class": "Chef::Role",
+    "chef_type": "role",
+    "default_attributes": {"e2e": {"greeting": "from the role"}},
+    "run_list": ["recipe[e2e]"]
+}
