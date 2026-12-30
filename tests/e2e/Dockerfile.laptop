@@ -1,0 +1,10 @@
+# Where `fix` runs from, set up like operations/chef: littlechef.cfg only
+# points at ~/.ssh/config, users come from there, and keys from an ssh-agent.
+# LittleChef itself is mounted at /src at run time.
+FROM python:3.12-slim-bookworm
+RUN apt-get update -qq \
+ && apt-get install -y -qq openssh-client rsync >/dev/null \
+ && pip install -q fab-classic jinja2 \
+ && mkdir -m 700 /root/.ssh \
+ && printf 'Host *\n  User testuser\n  StrictHostKeyChecking no\n  UserKnownHostsFile /dev/null\n  LogLevel ERROR\n' \
+      > /root/.ssh/config

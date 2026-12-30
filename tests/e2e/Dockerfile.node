@@ -1,0 +1,59 @@
+# A node as our Linode StackScript leaves it: Ubuntu 24.04 with sshd, sudo,
+# rsync and Chef 13.12.14 under /opt/chef. Also used as the bastion, which
+# needs nc for the rsync ProxyCommand.
+#
+# The StackScript installs Chef's omnibus package, but packages.chef.io now
+# wants a Progress licence for it. So this builds the same layout omnibus
+# ships: its own OpenSSL 1.1 and Ruby 2.5 in /opt/chef/embedded, with Chef
+# installed on top. Chef 13 won't run on Ubuntu 24.04's Ruby 3.2.
+
+FROM ubuntu:24.04 AS chef
+ARG OPENSSL=1.1.1w
+ARG OPENSSL_TAG=OpenSSL_1_1_1w
+ARG OPENSSL_SHA256=cf3098950cb4d853ad95c0841f1f9c6d3dc102dccfcacd521d93925208b76ac8
+ARG RUBY=2.5.9
+ARG RUBY_SHA256=f5894e05f532b748c3347894a5efa42066fd11cc8d261d4d9788ff71da00be68
+ENV PREFIX=/opt/chef/embedded
+RUN apt-get update -qq \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+      build-essential curl ca-certificates perl zlib1g-dev libyaml-dev libffi-dev >/dev/null
+WORKDIR /build
+RUN curl -fsSLo openssl.tar.gz https://github.com/openssl/openssl/releases/download/${OPENSSL_TAG}/openssl-${OPENSSL}.tar.gz \
+ && echo "${OPENSSL_SHA256}  openssl.tar.gz" | sha256sum -c - \
+ && tar xzf openssl.tar.gz && cd openssl-${OPENSSL} \
+ && ./config --prefix=$PREFIX --openssldir=$PREFIX/ssl shared zlib >/dev/null \
+ && make -j"$(nproc)" >/dev/null && make install_sw >/dev/null
+RUN curl -fsSLo ruby.tar.gz https://cache.ruby-lang.org/pub/ruby/2.5/ruby-${RUBY}.tar.gz \
+ && echo "${RUBY_SHA256}  ruby.tar.gz" | sha256sum -c - \
+ && tar xzf ruby.tar.gz && cd ruby-${RUBY} \
+ && ./configure --prefix=$PREFIX --with-openssl-dir=$PREFIX --enable-shared \
+      --disable-install-doc LDFLAGS="-Wl,-rpath,$PREFIX/lib" >/dev/null \
+ && make -j"$(nproc)" >/dev/null && make install >/dev/null
+# Our OpenSSL has no CA certs of its own; borrow the system's to reach rubygems
+ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt PATH=$PREFIX/bin:$PATH
+# Bundler picks dependency versions that still support Ruby 2.5
+# RubyGems 3.3 is the last to support Ruby 2.5; 2.7 makes Bundler print a
+# warning on every run, which breaks littlechef parsing ohai's JSON
+RUN gem update -q --no-document --system 3.3.27 \
+ && gem install -q --no-document bundler -v 2.3.27 \
+ && printf "source 'https://rubygems.org'\ngem 'chef', '13.12.14'\n" > /opt/chef/Gemfile \
+ && cd /opt/chef && bundle config set --local path embedded/bundle \
+ && bundle install --quiet \
+ && mkdir -p /opt/chef/bin \
+ && for cmd in chef-solo ohai; do \
+      printf '#!/bin/sh\nBUNDLE_GEMFILE=/opt/chef/Gemfile exec /opt/chef/embedded/bin/bundle exec %s "$@"\n' "$cmd" \
+        > /opt/chef/bin/$cmd && chmod +x /opt/chef/bin/$cmd; \
+    done
+
+FROM ubuntu:24.04
+RUN apt-get update -qq \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+      openssh-server sudo rsync netcat-openbsd iproute2 libyaml-0-2 libffi8 >/dev/null \
+ && useradd -m -s /bin/bash testuser \
+ && echo 'testuser ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/testuser \
+ && echo 'LANG=C.UTF-8' > /etc/default/locale \
+ && mkdir /run/sshd
+COPY --from=chef /opt/chef /opt/chef
+# Omnibus links its commands into /usr/bin the same way
+RUN ln -s /opt/chef/bin/chef-solo /opt/chef/bin/ohai /usr/bin/
+CMD ["/usr/sbin/sshd", "-D", "-e"]

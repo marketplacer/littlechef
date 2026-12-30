@@ -19,3 +19,10 @@ jobs:
       # The command tests run the `fix` script, so they need the kitchen in tests/
       - run: python -m pytest
         working-directory: tests
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Builds a node with Chef 13.12.14 and runs fix through a bastion
+      - run: tests/e2e/run.sh

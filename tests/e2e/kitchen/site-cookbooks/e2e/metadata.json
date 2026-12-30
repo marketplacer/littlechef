@@ -1,0 +1,8 @@
+{
+    "name": "e2e",
+    "version": "0.1.0",
+    "description": "Writes what Chef saw, so the e2e test can check it",
+    "dependencies": {},
+    "attributes": {},
+    "recipes": {"e2e": "Writes /tmp/littlechef-e2e.txt"}
+}
